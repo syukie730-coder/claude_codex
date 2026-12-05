@@ -139,7 +139,7 @@ nav button.on i{transform:translateY(-4px) scale(1.16)}
 .b-warn{background:rgba(255,205,120,.35);color:#996100}
 .b-hi{background:rgba(255,150,160,.32);color:#a94055}
 /* ---------- graph ---------- */
-.seg{display:flex;gap:6px;background:rgba(255,255,255,.5);padding:5px;border-radius:16px;margin:0 0 16px}
+.seg{display:flex;gap:4px;background:rgba(255,255,255,.5);padding:5px;border-radius:16px;margin:0 0 16px}
 .seg button{
   flex:1;border:0;background:none;font-family:inherit;font-size:15px;font-weight:800;
   color:var(--sub);padding:10px 2px;border-radius:12px;cursor:pointer;transition:all .28s;
@@ -279,6 +279,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}
         <button data-m="3">3か月</button>
         <button data-m="6">6か月</button>
         <button data-m="12">1年</button>
+        <button data-m="36">3年</button>
       </div>
       <div id="chart"></div>
       <div class="legend">
@@ -513,6 +514,30 @@ function drawChart(){
   var rows=data.filter(function(x){ return x.date>=fs; })
                .slice().sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:(a.t||0)-(b.t||0); });
 
+  /* 1年は1週間ごと、3年は1か月ごとの平均にして見やすくする */
+  var longView = months>=12;
+  if(longView && rows.length){
+    var g={}, keys=[];
+    rows.forEach(function(r){
+      var k;
+      if(months>12){ k=r.date.slice(0,7)+"-01"; }
+      else{
+        var d=new Date(r.date+"T00:00:00");
+        d.setDate(d.getDate()-((d.getDay()+6)%7));
+        k=iso(d);
+      }
+      if(!g[k]){ g[k]=[]; keys.push(k); }
+      g[k].push(r);
+    });
+    keys.sort();
+    rows=keys.map(function(k){
+      var L=g[k], n=L.length;
+      return {date:k,
+        sys:Math.round(L.reduce(function(a,r){return a+r.sys;},0)/n),
+        dia:Math.round(L.reduce(function(a,r){return a+r.dia;},0)/n)};
+    });
+  }
+
   if(rows.length<1){
     box.innerHTML='<div class="empty"><div>💧</div>この期間の記録はまだありません<br>まずは1回、記録してみようね</div>';
     return;
@@ -555,16 +580,27 @@ function drawChart(){
     s+='<path class="gline" style="--len:'+(iw*2.6)+';animation-delay:.16s" d="'+path("dia")+'" stroke="#7fc9b8"/>';
   }
   rows.forEach(function(r,i){
-    var d=(0.5+i*0.045).toFixed(2)+"s";
+    var d=(0.5+i*Math.min(0.045, 1.5/rows.length)).toFixed(2)+"s";
     s+='<circle class="gdot" style="animation-delay:'+d+'" cx="'+X(i).toFixed(1)+'" cy="'+Y(r.sys).toFixed(1)+'" r="5.4" fill="#fff" stroke="#3b87c9" stroke-width="3"/>';
     s+='<circle class="gdot" style="animation-delay:'+d+'" cx="'+X(i).toFixed(1)+'" cy="'+Y(r.dia).toFixed(1)+'" r="5.4" fill="#fff" stroke="#7fc9b8" stroke-width="3"/>';
   });
   /* x labels */
-  var maxLab=5, stepL=Math.max(1,Math.ceil(rows.length/maxLab));
+  function lab(ds){
+    var p=ds.split("-");
+    if(!longView) return (+p[1])+"/"+(+p[2]);
+    return (months>12 ? p[0].slice(2)+"年" : "")+(+p[1])+"月";
+  }
+  var cw=8; /* 1文字あたりのおおよその幅 */
+  function lw(t){ var w=0; for(var c=0;c<t.length;c++) w+= t.charCodeAt(c)>255?13.5:cw; return w; }
+  var lastT=lab(rows[rows.length-1].date), lastW=lw(lastT);
+  var lastL=Math.min(X(rows.length-1)+lastW/2, W-2)-lastW, prevR=-1e9;
   rows.forEach(function(r,i){
-    if(i%stepL!==0 && i!==rows.length-1) return;
-    var p=r.date.split("-");
-    s+='<text x="'+X(i).toFixed(1)+'" y="'+(H-16)+'" text-anchor="middle" font-size="13.5" fill="#5d7f99" font-weight="700">'+(+p[1])+"/"+(+p[2])+'</text>';
+    var t=lab(r.date), w=lw(t), isLast=i===rows.length-1;
+    var left=Math.max(2, Math.min(X(i)-w/2, W-2-w));
+    if(!isLast && (left<prevR+14 || left+w>lastL-14)) return;
+    if(isLast && rows.length>1 && left<prevR+14) return;
+    s+='<text x="'+left.toFixed(1)+'" y="'+(H-16)+'" text-anchor="start" font-size="13.5" fill="#5d7f99" font-weight="700">'+t+'</text>';
+    prevR=left+w;
   });
   s+='</svg>';
   box.innerHTML=s;
