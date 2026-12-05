@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#cfeeff">
 <link rel="apple-touch-icon" href="bp-icon-180.png">
 <link rel="icon" href="bp-icon-180.png">
-<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%E8%A1%80%E5%9C%A7%E6%89%8B%E5%B8%B3%22%2C%22short_name%22%3A%22%E8%A1%80%E5%9C%A7%E6%89%8B%E5%B8%B3%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23cfeeff%22%2C%22theme_color%22%3A%22%23cfeeff%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22bp-icon-180.png%22%2C%22sizes%22%3A%22180x180%22%2C%22type%22%3A%22image%2Fpng%22%7D%5D%7D">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%E5%B9%B8%E6%81%B5%E8%A1%80%E5%9C%A7%E6%89%8B%E5%B8%B3%22%2C%22short_name%22%3A%22%E5%B9%B8%E6%81%B5%E8%A1%80%E5%9C%A7%E6%89%8B%E5%B8%B3%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23cfeeff%22%2C%22theme_color%22%3A%22%23cfeeff%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22bp-icon-180.png%22%2C%22sizes%22%3A%22180x180%22%2C%22type%22%3A%22image%2Fpng%22%7D%5D%7D">
 <style>
 :root{
   --sky:#e9f7ff; --mint:#d6f2f6; --aqua:#a9ddf5; --blue:#5aa9e6; --deep:#2f7fc4;
@@ -857,6 +857,21 @@ if("serviceWorker" in navigator){
     navigator.serviceWorker.register(url).catch(function(){});
   }catch(e){}
 }
+
+/* ============ 新しい版があれば自動で読みこみ直す ============ */
+var APP_VER="2026-12-06a";
+function checkUpdate(){
+  if(!window.fetch) return;
+  fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){ return r.text(); }).then(function(t){
+    var m=t.match(/APP_VER="([^"]+)"/);
+    if(m && m[1]!==APP_VER && sessionStorage.getItem("bpReload")!==m[1]){
+      sessionStorage.setItem("bpReload", m[1]);
+      location.replace(location.pathname+"?v="+encodeURIComponent(m[1]));
+    }
+  }).catch(function(){});
+}
+window.addEventListener("load", checkUpdate);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) checkUpdate(); });
 
 /* ============ init ============ */
 load();
