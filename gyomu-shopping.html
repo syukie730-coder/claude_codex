@@ -282,7 +282,16 @@ section.show{display:block;animation:fadein .3s ease}
   align-items:center;justify-content:center;gap:6px;
   font-size:1rem;color:var(--text-soft);overflow:hidden;position:relative;
 }
-.photo-pick img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.photo-pick img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.rotate-row{display:none;gap:10px;margin-top:10px}
+.rotate-row.show{display:flex}
+.rotate-row button{
+  flex:1;padding:12px 8px;border-radius:999px;border:2px solid #D9C8F0;
+  background:#fff;color:var(--text);font-size:1rem;font-weight:700;font-family:inherit;
+}
+.rotate-row button:active{transform:scale(.96)}
+.rotate-hint{display:none;font-size:.85rem;color:var(--text-soft);text-align:center;margin-top:6px}
+.rotate-hint.show{display:block}
 .photo-pick .pp-icon{font-size:2rem}
 .sheet-btns{display:flex;gap:10px;margin-top:20px}
 .sheet-btns .btn{flex:1;text-align:center}
@@ -440,6 +449,11 @@ section.show{display:block;animation:fadein .3s ease}
         <span id="photoPickLabel">タップして写真を選ぶ</span>
       </button>
       <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="onPhotoPicked(event)">
+      <div class="rotate-row" id="rotateRow">
+        <button type="button" onclick="rotatePhoto(-1)">↺ 左に回す</button>
+        <button type="button" onclick="rotatePhoto(1)">右に回す ↻</button>
+      </div>
+      <div class="rotate-hint" id="rotateHint">写真が横むきのときは、ボタンで縦にできます</div>
     </div>
     <div class="field">
       <label>商品名</label>
@@ -718,6 +732,8 @@ function setPhotoPreview(dataUrl){
   const pick = document.getElementById('photoPick');
   pick.querySelectorAll('img').forEach(i=>i.remove());
   document.getElementById('photoPickLabel').textContent = dataUrl ? 'タップして写真を変更' : 'タップして写真を選ぶ';
+  document.getElementById('rotateRow').classList.toggle('show', !!dataUrl);
+  document.getElementById('rotateHint').classList.toggle('show', !!dataUrl);
   if(dataUrl){
     const img = document.createElement('img');
     img.src = dataUrl;
@@ -739,6 +755,44 @@ function onPhotoPicked(ev){
     img.src = reader.result;
   };
   reader.readAsDataURL(file);
+}
+/* 🔄 写真を90度ずつ回す（dir: 1=右, -1=左） */
+let rotating = false;
+function loadImg(src){
+  return new Promise((ok, ng)=>{ const im = new Image(); im.onload = ()=>ok(im); im.onerror = ng; im.src = src; });
+}
+function rotateCanvas(img, dir, maxSide, quality){
+  let w = img.naturalWidth, h = img.naturalHeight;
+  if(Math.max(w,h) > maxSide){
+    const sc = maxSide / Math.max(w,h);
+    w = Math.round(w*sc); h = Math.round(h*sc);
+  }
+  const cv = document.createElement('canvas');
+  cv.width = h; cv.height = w;
+  const ctx = cv.getContext('2d');
+  ctx.translate(h/2, w/2);
+  ctx.rotate(dir * Math.PI/2);
+  ctx.drawImage(img, -w/2, -h/2, w, h);
+  return cv.toDataURL('image/jpeg', quality);
+}
+async function rotatePhoto(dir){
+  const src = pickedImg || pickedThumb;
+  if(!src || rotating) return;
+  rotating = true;
+  try{
+    const img = await loadImg(src);
+    if(pickedImg){
+      pickedImg = rotateCanvas(img, dir, 1000, .85);
+      pickedThumb = rotateCanvas(img, dir, 360, .72);
+    }else{
+      pickedThumb = rotateCanvas(img, dir, 360, .8);
+    }
+    setPhotoPreview(pickedThumb);
+  }catch(err){
+    toast('うまく回せなかったよ…もう一度試してね');
+  }finally{
+    rotating = false;
+  }
 }
 function compressImage(img, maxSide, quality){
   let w = img.naturalWidth, h = img.naturalHeight;
