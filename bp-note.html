@@ -169,10 +169,10 @@ textarea:focus{outline:none;border-color:var(--mint);}
 .empty{text-align:center;color:var(--gray);padding:18px 0;font-size:15px;}
 
 /* グラフ */
-.seg{display:flex;background:var(--mist);border-radius:999px;padding:5px;gap:4px;margin-bottom:14px;}
+.seg{display:flex;background:var(--mist);border-radius:999px;padding:5px;gap:2px;margin-bottom:14px;}
 .seg button{
-  flex:1;border:none;background:transparent;font:inherit;font-size:15px;font-weight:700;
-  color:var(--gray);padding:11px 0;border-radius:999px;cursor:pointer;transition:.2s;
+  flex:1;border:none;background:transparent;font:inherit;font-size:14px;font-weight:700;
+  color:var(--gray);padding:11px 0;white-space:nowrap;border-radius:999px;cursor:pointer;transition:.2s;
 }
 .seg button.on{background:var(--white);color:var(--pine);box-shadow:0 2px 6px rgba(30,89,69,.12);}
 #chart{width:100%;height:250px;display:block;}
@@ -370,6 +370,8 @@ nav button.on b{filter:none;opacity:1;}
         <button class="on" data-d="7">1週間</button>
         <button data-d="30">1か月</button>
         <button data-d="90">3か月</button>
+        <button data-d="365">1年</button>
+        <button data-d="1095">3年</button>
       </div>
       <canvas id="chart"></canvas>
       <div class="legend">
@@ -823,13 +825,40 @@ function drawChart(){
   ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
   ctx.clearRect(0,0,W,H);
 
-  const data = inLastDays(range).slice().reverse();
-  const sum = avgOf(data);
+  const raw = inLastDays(range).slice().reverse();
+  const sum = avgOf(raw);
   $("#sumAvg").textContent = sum ? sum.sys + " / " + sum.dia : "--";
   $("#sumPul").textContent = sum && sum.pulse ? sum.pulse : "--";
-  $("#sumDays").textContent = data.length ? new Set(data.map(r=>r.date)).size : "--";
-  if(data.length){
-    const mx = data.reduce((a,r)=> r.sys > a.sys ? r : a, data[0]);
+  $("#sumDays").textContent = raw.length ? new Set(raw.map(r=>r.date)).size : "--";
+
+  // 1年は1週間ごと、3年は1か月ごとの平均にして、線を見やすくする
+  const longView = range > 90;
+  let data = raw;
+  if(longView){
+    const groups = new Map();
+    raw.forEach(r=>{
+      let key;
+      if(range > 365){ key = r.date.slice(0,7) + "-01"; }
+      else{
+        const d = new Date(r.date+"T00:00:00");
+        d.setDate(d.getDate() - ((d.getDay()+6)%7)); // その週の月曜日
+        key = ymd(d);
+      }
+      if(!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r);
+    });
+    data = Array.from(groups.keys()).sort().map(k=>{
+      const a = avgOf(groups.get(k));
+      return {date:k, sys:a.sys, dia:a.dia};
+    });
+  }
+  const label = s => {
+    if(!longView) return jpDate(s);
+    const p = s.split("-");
+    return (range > 365 ? p[0].slice(2) + "年" : "") + Number(p[1]) + "月";
+  };
+  if(raw.length){
+    const mx = raw.reduce((a,r)=> r.sys > a.sys ? r : a, raw[0]);
     $("#sumMax").textContent = mx.sys;
     $("#sumMaxD").textContent = jpDate(mx.date);
   }else{
@@ -893,19 +922,29 @@ function drawChart(){
   line("sys", "#0E7C5A", "rgba(23,169,124,.16)");
   line("dia", "#3FA9C9", null);
 
-  // 日付ラベル
-  ctx.fillStyle = "#A8BDB4"; ctx.font = "11px sans-serif"; ctx.textAlign = "center";
-  const step = Math.max(1, Math.ceil(data.length/5));
+  // 日付ラベル（重ならないように間をあける）
+  ctx.fillStyle = "#A8BDB4"; ctx.font = "11px sans-serif";
+  let lastRight = -Infinity;
+  const lastText = label(data[data.length-1].date);
+  const lastW = ctx.measureText(lastText).width;
+  const lastLeft = Math.min(X(data.length-1) + lastW/2, W - 2) - lastW;
   data.forEach((r,i)=>{
-    if(i % step === 0 || i === data.length-1){
-      ctx.fillText(jpDate(r.date), X(i), H - 10);
-    }
+    const t = label(r.date), w = ctx.measureText(t).width;
+    let left = Math.max(2, Math.min(X(i) - w/2, W - 2 - w));
+    const isLast = i === data.length-1;
+    if(!isLast && (left < lastRight + 10 || left + w > lastLeft - 10)) return;
+    if(isLast && data.length > 1 && left < lastRight + 10) return;
+    ctx.textAlign = "left";
+    ctx.fillText(t, left, H - 10);
+    lastRight = left + w;
   });
 
   const first = data[0], last = data[data.length-1];
   const diff = last.sys - first.sys;
+  const unit = range > 365 ? "月" : "週";
   $("#chartNote").textContent = data.length >= 2
-    ? "この期間の最高血圧は、はじめの日より " + (diff > 0 ? "＋" + diff : diff) + " mmHg です。"
+    ? (longView ? "1" + unit + "ごとの平均で線にしています。はじめの" + unit + "より "
+                : "この期間の最高血圧は、はじめの日より ") + (diff > 0 ? "＋" + diff : diff) + " mmHg です。"
     : "記録がふえると、うごきが線になって見えてきます😊";
 }
 
