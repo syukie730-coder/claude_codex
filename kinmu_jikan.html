@@ -111,10 +111,12 @@ table.sheet th, table.sheet td{
   overflow:hidden;
 }
 table.sheet th{ font-size:16px; font-weight:700; background:#FFFFFF; height:36px; }
-table.sheet col.c-date{ width:16%; }
-table.sheet col.c-dow{ width:10%; }
-table.sheet col.c-t{ width:14.5%; }
-table.sheet col.c-note{ width:16%; }
+table.sheet col.c-date{ width:15%; }
+table.sheet col.c-dow{ width:9%; }
+table.sheet col.c-s{ width:20%; }
+table.sheet col.c-w{ width:15%; }
+table.sheet col.c-note{ width:21%; }
+table.sheet td.ses{ font-size:15px; line-height:1.2; padding:2px 1px; }
 table.sheet td.tap{ cursor:pointer; }
 table.sheet td.tap:active{ background:#DDE6F3; }
 table.sheet tr.off td{ background:var(--off); }
@@ -171,7 +173,8 @@ table.sheet tr.total td.slash{
 .seg{ display:flex; gap:10px; margin-bottom:14px; }
 .seg .btn{ flex:1; }
 .seg .btn.on{ background:var(--main); border-color:var(--main); color:#FFFFFF; }
-.grid3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:12px; }
+.grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+.ses-ttl{ font-size:17px; font-weight:700; margin:4px 0 6px; }
 #dayWork{ font-size:18px; font-weight:700; margin-bottom:14px; }
 .row-btns{ display:flex; gap:10px; margin-top:16px; }
 .row-btns .btn{ flex:1; }
@@ -226,10 +229,10 @@ table.sheet tr.total td.slash{
     </div>
     <table class="sheet">
       <colgroup>
-        <col class="c-date"><col class="c-dow"><col class="c-t"><col class="c-t"><col class="c-t"><col class="c-t"><col class="c-note">
+        <col class="c-date"><col class="c-dow"><col class="c-s"><col class="c-s"><col class="c-w"><col class="c-note">
       </colgroup>
       <thead>
-        <tr><th>日付</th><th>曜</th><th>開始</th><th>終了</th><th>休憩</th><th>勤務</th><th>備考</th></tr>
+        <tr><th>日付</th><th>曜</th><th>午前</th><th>午後</th><th>勤務</th><th>備考</th></tr>
       </thead>
       <tbody id="rows"></tbody>
     </table>
@@ -260,10 +263,15 @@ table.sheet tr.total td.slash{
         <button type="button" class="btn" id="segOff">お休み</button>
       </div>
       <div id="timeArea">
-        <div class="grid3">
-          <div><label class="lbl" for="tStart">開始</label><select id="tStart"></select></div>
-          <div><label class="lbl" for="tEnd">終了</label><select id="tEnd"></select></div>
-          <div><label class="lbl" for="tBrk">休憩</label><select id="tBrk"></select></div>
+        <p class="ses-ttl">午前</p>
+        <div class="grid2">
+          <div><label class="lbl" for="tAmS">開始</label><select id="tAmS"></select></div>
+          <div><label class="lbl" for="tAmE">終了</label><select id="tAmE"></select></div>
+        </div>
+        <p class="ses-ttl">午後</p>
+        <div class="grid2">
+          <div><label class="lbl" for="tPmS">開始</label><select id="tPmS"></select></div>
+          <div><label class="lbl" for="tPmE">終了</label><select id="tPmE"></select></div>
         </div>
         <p id="dayWork"></p>
       </div>
@@ -305,8 +313,13 @@ table.sheet tr.total td.slash{
   // ---------- きまり ----------
   var NAME = '宮本 幸恵';
   var WAGE = 1700;                                            // 時給（画面にだけ出す）
-  var WEEKDAY = { start:'9:30', end:'18:00', brk:'2:30' };    // 月・火・木・金（12:30〜15:00が休憩）
-  var SATURDAY = { start:'9:30', end:'12:30', brk:'0:00' };   // 土
+  // 1日の形：午前と午後（null はその時間帯なし）
+  var WEEKDAY = { am:['9:15', '12:30'], pm:['15:00', '18:15'] };   // 月・火・木・金
+  var SATURDAY = { am:['9:15', '12:30'], pm:null };                // 土（午前だけ）
+  var NONE = '-';                                                  // 「なし」の印
+  // 前の形（開始・終了・休憩）のきまり。前に直した時刻を引きつぐために使う
+  var OLD_WEEKDAY = { start:'9:30', end:'18:00' };
+  var OLD_SATURDAY = { start:'9:30', end:'12:30' };
   var DOW = ['日', '月', '火', '水', '木', '金', '土'];
   var STORE_KEY = 'kinmu_jikan_v1';
 
@@ -411,12 +424,26 @@ table.sheet tr.total td.slash{
   function info(d){
     var key = iso(d), o = state.days[key] || {};
     var dow = d.getDay(), hol = holidayName(d);
-    var pat = dow === 6 ? SATURDAY : WEEKDAY;
+    var sat = dow === 6;
+    var pat = sat ? SATURDAY : WEEKDAY;
     var defWork = !(dow === 0 || dow === 3 || hol);
     var work = (typeof o.work === 'boolean') ? o.work : defWork;
-    var start = o.start || pat.start, end = o.end || pat.end, brk = o.brk || pat.brk;
-    var min = work ? Math.max(0, toMin(end) - toMin(start) - toMin(brk)) : 0;
-    return { key:key, date:d, dow:dow, hol:hol, work:work, start:start, end:end, brk:brk, min:min, note:o.note || '' };
+    // はじめの時刻（前の形で直した時刻があれば、それを引きつぐ）
+    var def = { amS: pat.am ? pat.am[0] : NONE, amE: pat.am ? pat.am[1] : '12:30',
+                pmS: pat.pm ? pat.pm[0] : NONE, pmE: pat.pm ? pat.pm[1] : '18:15' };
+    var old = sat ? OLD_SATURDAY : OLD_WEEKDAY;
+    if(o.start && o.start !== old.start) def.amS = o.start;
+    if(o.end && o.end !== old.end){
+      if(sat || toMin(o.end) <= toMin('15:00')){ def.amE = o.end; def.pmS = NONE; }
+      else def.pmE = o.end;
+    }
+    function pick(f){ return (typeof o[f] === 'string' && o[f]) ? o[f] : def[f]; }
+    var amS = pick('amS'), amE = pick('amE'), pmS = pick('pmS'), pmE = pick('pmE');
+    var am = amS === NONE ? null : [amS, amE];
+    var pm = pmS === NONE ? null : [pmS, pmE];
+    function len(x){ return x ? Math.max(0, toMin(x[1]) - toMin(x[0])) : 0; }
+    var min = work ? len(am) + len(pm) : 0;
+    return { key:key, date:d, dow:dow, hol:hol, work:work, am:am, pm:pm, amS:amS, amE:amE, pmS:pmS, pmE:pmE, min:min, note:o.note || '' };
   }
   function setDay(key, field, value){
     var o = state.days[key] || {};
@@ -451,24 +478,23 @@ table.sheet tr.total td.slash{
       var label = (i < 16 ? P.pm : P.m) + '/' + (i < 16 ? 16 + i : i - 15);
       if(!d){
         html.push('<tr class="none"><td class="date">' + label + '</td>' +
-          '<td class="slash"></td><td class="slash"></td><td class="slash"></td><td class="slash"></td><td class="slash"></td><td></td></tr>');
+          '<td class="slash"></td><td class="slash"></td><td class="slash"></td><td class="slash"></td><td></td></tr>');
         return;
       }
       var r = info(d);
       var dowHtml = r.work ? DOW[r.dow] : '<span class="circle">' + DOW[r.dow] + '</span>';
-      var t = r.work ? [r.start, r.end, show(toMin(r.brk)), show(r.min)] : [':0', ':0', ':0', ':0'];
+      var ses = function(x){ return (r.work && x) ? x[0] + '〜<br>' + x[1] : ''; };
       var noteHtml = r.note ? esc(r.note) : '<span class="pen">✎</span>';
       html.push('<tr class="' + (r.work ? 'work' : 'off') + '" data-key="' + r.key + '">' +
         '<td class="date tap" data-act="toggle">' + label + '</td>' +
         '<td class="tap" data-act="toggle">' + dowHtml + '</td>' +
-        '<td class="tap" data-act="edit">' + t[0] + '</td>' +
-        '<td class="tap" data-act="edit">' + t[1] + '</td>' +
-        '<td class="tap" data-act="edit">' + t[2] + '</td>' +
-        '<td class="tap" data-act="edit">' + t[3] + '</td>' +
+        '<td class="ses tap" data-act="edit">' + ses(r.am) + '</td>' +
+        '<td class="ses tap" data-act="edit">' + ses(r.pm) + '</td>' +
+        '<td class="tap" data-act="edit">' + show(r.min) + '</td>' +
         '<td class="note tap" data-act="note">' + noteHtml + '</td></tr>');
     });
     var tm = totalMin();
-    html.push('<tr class="total"><td>合計</td><td class="slash"></td><td class="slash"></td><td class="slash"></td><td class="slash"></td><td>' + show(tm) + '</td><td></td></tr>');
+    html.push('<tr class="total"><td>合計</td><td class="slash"></td><td class="slash"></td><td class="slash"></td><td>' + show(tm) + '</td><td></td></tr>');
     $('rows').innerHTML = html.join('');
 
     $('whoView').textContent = '氏名　' + state.name;
@@ -510,9 +536,11 @@ table.sheet tr.total td.slash{
     for(var t = from; t <= to; t += step) out.push('<option value="' + toHM(t) + '">' + toHM(t) + '</option>');
     return out.join('');
   }
-  $('tStart').innerHTML = timeOptions(5 * 60, 23 * 60, 15);
-  $('tEnd').innerHTML = timeOptions(5 * 60, 24 * 60, 15);
-  $('tBrk').innerHTML = timeOptions(0, 6 * 60, 15);
+  var noneOpt = '<option value="' + NONE + '">なし</option>';
+  $('tAmS').innerHTML = noneOpt + timeOptions(5 * 60, 23 * 60, 15);
+  $('tAmE').innerHTML = timeOptions(5 * 60, 24 * 60, 15);
+  $('tPmS').innerHTML = noneOpt + timeOptions(5 * 60, 23 * 60, 15);
+  $('tPmE').innerHTML = timeOptions(5 * 60, 24 * 60, 15);
 
   function setSelect(sel, value){
     sel.value = value;
@@ -534,9 +562,12 @@ table.sheet tr.total td.slash{
     $('segWork').classList.toggle('on', r.work);
     $('segOff').classList.toggle('on', !r.work);
     $('timeArea').style.display = r.work ? '' : 'none';
-    setSelect($('tStart'), r.start);
-    setSelect($('tEnd'), r.end);
-    setSelect($('tBrk'), r.brk);
+    setSelect($('tAmS'), r.amS);
+    setSelect($('tAmE'), r.amE);
+    setSelect($('tPmS'), r.pmS);
+    setSelect($('tPmE'), r.pmE);
+    $('tAmE').disabled = !r.am;
+    $('tPmE').disabled = !r.pm;
     $('dayWork').textContent = '勤務時間　' + toHM(r.min);
     if(document.activeElement !== $('tNote')) $('tNote').value = r.note;
   }
@@ -556,9 +587,10 @@ table.sheet tr.total td.slash{
 
   $('segWork').addEventListener('click', function(){ changed('work', true); });
   $('segOff').addEventListener('click', function(){ changed('work', false); });
-  $('tStart').addEventListener('change', function(){ changed('start', this.value); });
-  $('tEnd').addEventListener('change', function(){ changed('end', this.value); });
-  $('tBrk').addEventListener('change', function(){ changed('brk', this.value); });
+  ['tAmS', 'tAmE', 'tPmS', 'tPmE'].forEach(function(id){
+    var field = id.charAt(1).toLowerCase() + id.slice(2);   // tAmS → amS
+    $(id).addEventListener('change', function(){ changed(field, this.value); });
+  });
   $('tNote').addEventListener('input', function(){ setDay(editKey, 'note', this.value); render(); });
   $('dayReset').addEventListener('click', function(){
     delete state.days[editKey]; save();
@@ -576,9 +608,11 @@ table.sheet tr.total td.slash{
 
   // 表の寸法（mm）
   var L = 12;
-  var COLS = [12, 31.5, 42.9, 67.4, 91.6, 115.8, 140, 179.9, 198];  // 日付｜曜日｜開始｜終了｜休憩｜勤務｜備考｜確認印
+  // 日付｜曜日｜午前 開始｜午前 終了｜午後 開始｜午後 終了｜勤務｜備考｜確認印
+  var COLS = [12, 31.5, 42.9, 60.9, 78.9, 96.9, 114.9, 134.9, 176, 198];
+  var WORK_COL = 6, NOTE_COL = 7;
   var R = COLS[COLS.length - 1];
-  var T_TOP = 33, H_BOTTOM = 40, ROW_H = 7.5, TOTAL_H = 11;
+  var T_TOP = 33, H_MID = 37.5, H_BOTTOM = 42, ROW_H = 7.5, TOTAL_H = 11;
   var ROWS_END = H_BOTTOM + ROW_H * 31;
   var T_BOTTOM = ROWS_END + TOTAL_H;
 
@@ -656,15 +690,23 @@ table.sheet tr.total td.slash{
     c.lineWidth = 0.5;
     c.strokeRect(L, T_TOP, R - L, T_BOTTOM - T_TOP);
     line(L, H_BOTTOM, R, H_BOTTOM, 0.35);
-    for(var k = 1; k < COLS.length - 1; k++) line(COLS[k], T_TOP, COLS[k], T_BOTTOM, 0.3);
+    for(var k = 1; k < COLS.length - 1; k++){
+      // 「開始｜終了」の間の線は、見出しの下の段から
+      var top0 = (k === 3 || k === 5) ? H_MID : T_TOP;
+      line(COLS[k], top0, COLS[k], T_BOTTOM, 0.3);
+    }
+    line(COLS[2], H_MID, COLS[6], H_MID, 0.25);
     for(var j = 1; j < 31; j++) line(L, H_BOTTOM + ROW_H * j, R, H_BOTTOM + ROW_H * j, 0.25);
     line(L, ROWS_END, R, ROWS_END, 0.35);
 
     // 見出し
     font(9, true);
-    var heads = ['日付', '曜日', '勤務開始時刻', '勤務終了時刻', '休憩時間', '勤務時間', '備考', '確認印'];
-    var hy = (T_TOP + H_BOTTOM) / 2;
-    heads.forEach(function(h, i){ text(h, (COLS[i] + COLS[i + 1]) / 2, hy, 'center', COLS[i + 1] - COLS[i] - 1); });
+    var hy = (T_TOP + H_BOTTOM) / 2, hy1 = (T_TOP + H_MID) / 2, hy2 = (H_MID + H_BOTTOM) / 2;
+    function head(t, c1, c2, y){ text(t, (COLS[c1] + COLS[c2]) / 2, y, 'center', COLS[c2] - COLS[c1] - 1); }
+    head('日付', 0, 1, hy); head('曜日', 1, 2, hy);
+    head('午前', 2, 4, hy1); head('午後', 4, 6, hy1);
+    head('開始', 2, 3, hy2); head('終了', 3, 4, hy2); head('開始', 4, 5, hy2); head('終了', 5, 6, hy2);
+    head('勤務時間', 6, 7, hy); head('備考', 7, 8, hy); head('確認印', 8, 9, hy);
 
     // 31行
     var sl = slots(current);
@@ -680,7 +722,7 @@ table.sheet tr.total td.slash{
       if(!d){
         // その月にない日：曜日と時刻の欄に斜線
         slashCell(1, top, bottom);
-        for(var col = 2; col <= 5; col++){
+        for(var col = 2; col <= WORK_COL; col++){
           timeCell(col, y, null);
           var cx = (COLS[col] + COLS[col + 1]) / 2;
           line(cx + 0.6, bottom - 0.8, COLS[col + 1] - 3, top + 0.8, 0.25);
@@ -696,22 +738,23 @@ table.sheet tr.total td.slash{
         c.beginPath(); c.arc(dx, y, 2.9, 0, Math.PI * 2); c.stroke();
       }
       if(r.work){
-        timeCell(2, y, toMin(r.start));
-        timeCell(3, y, toMin(r.end));
-        timeCell(4, y, toMin(r.brk));
-        timeCell(5, y, r.min);
+        timeCell(2, y, r.am ? toMin(r.am[0]) : null);
+        timeCell(3, y, r.am ? toMin(r.am[1]) : null);
+        timeCell(4, y, r.pm ? toMin(r.pm[0]) : null);
+        timeCell(5, y, r.pm ? toMin(r.pm[1]) : null);
+        timeCell(WORK_COL, y, r.min);
       }else{
-        for(var c2 = 2; c2 <= 5; c2++) timeCell(c2, y, 0);
+        for(var c2 = 2; c2 <= WORK_COL; c2++) timeCell(c2, y, 0);
       }
-      fitText(r.note, COLS[6] + 1, y, COLS[7] - COLS[6] - 2);
+      fitText(r.note, COLS[NOTE_COL] + 1, y, COLS[NOTE_COL + 1] - COLS[NOTE_COL] - 2);
     });
 
     // 合計の行
     var fy = ROWS_END + TOTAL_H / 2;
     font(10, true);
     text('合計', (COLS[0] + COLS[1]) / 2, fy, 'center');
-    for(var s = 1; s <= 4; s++) slashCell(s, ROWS_END, T_BOTTOM);
-    timeCell(5, fy, totalMin());
+    for(var s = 1; s < WORK_COL; s++) slashCell(s, ROWS_END, T_BOTTOM);
+    timeCell(WORK_COL, fy, totalMin());
 
     return cv;
   }
