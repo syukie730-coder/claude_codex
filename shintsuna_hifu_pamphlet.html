@@ -23,6 +23,9 @@ html,body{background:#ddd;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans
 .access .ttl{border-left:1.2mm solid #000;padding-left:2mm;margin-bottom:1mm}
 .access p{padding-left:3mm}
 .access .st{margin-top:1mm}
+.acrow{display:flex;justify-content:space-between;align-items:flex-start;gap:2mm}
+.actxt{flex:1}
+.map{width:50mm;height:50mm;flex:none}
 .hours{width:100%;border-collapse:collapse;margin-top:1.5mm;font-size:3.6mm;text-align:center}
 .hours th,.hours td{border:0.3mm solid #000;padding:1.1mm 0}
 .hours th{background:#e0e0e0;font-weight:bold}
@@ -57,8 +60,42 @@ html,body{background:#ddd;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans
 
   <div class="box access">
     <div class="ttl">アクセス</div>
+    <div class="acrow"><div class="actxt">
     <p>〒223-0052<br>横浜市港北区綱島東1-9-10<br><b>新綱島スクエア 3F</b></p>
-    <p class="st">●東急新横浜線「新綱島駅」<b>直結</b><br>●東急東横線「綱島駅」東口より<b>徒歩3分</b></p>
+    <p class="st">●東急新横浜線<br>　「新綱島駅」<b>直結</b><br>●東急東横線<br>　「綱島駅」東口より<b>徒歩3分</b></p>
+    </div><svg class="map" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" font-family="IPAGothic,sans-serif">
+  <rect x="0.5" y="0.5" width="99" height="99" fill="#fff" stroke="#000" stroke-width="0.6"/>
+  <!-- 綱島街道 -->
+  <line x1="90" y1="0" x2="35" y2="100" stroke="#cfcfcf" stroke-width="7"/>
+  <text x="0" y="0" font-size="4" fill="#333" transform="translate(68,26) rotate(61)">綱島街道</text>
+  <!-- 道（東口から） -->
+  <polyline points="36,38 43,47 62,44" fill="none" stroke="#cfcfcf" stroke-width="3.5"/>
+  <!-- 東横線 -->
+  <line x1="52" y1="0" x2="1" y2="100" stroke="#000" stroke-width="1.6"/>
+  <line x1="52" y1="0" x2="1" y2="100" stroke="#fff" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <g transform="translate(37,28) rotate(27)"><rect x="-3.5" y="-12" width="7" height="24" fill="#8c8c8c" stroke="#000" stroke-width="0.5"/></g>
+  <text x="29" y="18" font-size="4.2" text-anchor="end">東急東横線</text>
+  <text x="29" y="25" font-size="6" font-weight="bold" text-anchor="end">綱島駅</text>
+  <text x="26" y="44" font-size="4" font-weight="bold" text-anchor="end">東口</text>
+  <!-- 新横浜線（地下） -->
+  <line x1="97" y1="0" x2="65" y2="100" stroke="#000" stroke-width="1" stroke-dasharray="2 1.5"/>
+  <g transform="translate(83,46) rotate(18)"><rect x="-3.5" y="-14" width="7" height="28" fill="#8c8c8c" stroke="#000" stroke-width="0.5"/></g>
+  <text x="92" y="8" font-size="3.8" text-anchor="end">東急新横浜線</text>
+  <!-- クリニック -->
+  <g transform="translate(64,78) rotate(18)"><rect x="-8" y="-6.5" width="16" height="13" fill="#000"/></g>
+  <text x="64" y="78" font-size="4.6" fill="#fff" font-weight="bold" text-anchor="middle">当院</text>
+  <text x="64" y="83" font-size="3.4" fill="#fff" text-anchor="middle">3F</text>
+  <text x="54" y="96" font-size="4.2" font-weight="bold" text-anchor="end">新綱島スクエア</text>
+  <text x="99" y="67" font-size="5" font-weight="bold" text-anchor="end">新綱島駅</text>
+  <text x="99" y="73" font-size="3.4" text-anchor="end">（直結）</text>
+  <!-- 道順 -->
+  <polyline points="34,40 42,50 50,62 55,70" fill="none" stroke="#000" stroke-width="1" stroke-dasharray="1.5 1.2"/>
+  <polygon points="56,72.5 52.5,70 56,67.8" fill="#000"/>
+  <text x="3" y="6" font-size="3.6">↑武蔵小杉</text>
+  <text x="97" y="97" font-size="3.6" text-anchor="end">↓新横浜</text>
+  
+</svg>
+</div>
   </div>
 
   <div class="ttl2">診療時間</div>
@@ -96,8 +133,42 @@ html,body{background:#ddd;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans
 
   <div class="box access">
     <div class="ttl">アクセス</div>
+    <div class="acrow"><div class="actxt">
     <p>〒223-0052<br>横浜市港北区綱島東1-9-10<br><b>新綱島スクエア 3F</b></p>
-    <p class="st">●東急新横浜線「新綱島駅」<b>直結</b><br>●東急東横線「綱島駅」東口より<b>徒歩3分</b></p>
+    <p class="st">●東急新横浜線<br>　「新綱島駅」<b>直結</b><br>●東急東横線<br>　「綱島駅」東口より<b>徒歩3分</b></p>
+    </div><svg class="map" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" font-family="IPAGothic,sans-serif">
+  <rect x="0.5" y="0.5" width="99" height="99" fill="#fff" stroke="#000" stroke-width="0.6"/>
+  <!-- 綱島街道 -->
+  <line x1="90" y1="0" x2="35" y2="100" stroke="#cfcfcf" stroke-width="7"/>
+  <text x="0" y="0" font-size="4" fill="#333" transform="translate(68,26) rotate(61)">綱島街道</text>
+  <!-- 道（東口から） -->
+  <polyline points="36,38 43,47 62,44" fill="none" stroke="#cfcfcf" stroke-width="3.5"/>
+  <!-- 東横線 -->
+  <line x1="52" y1="0" x2="1" y2="100" stroke="#000" stroke-width="1.6"/>
+  <line x1="52" y1="0" x2="1" y2="100" stroke="#fff" stroke-width="0.8" stroke-dasharray="3 3"/>
+  <g transform="translate(37,28) rotate(27)"><rect x="-3.5" y="-12" width="7" height="24" fill="#8c8c8c" stroke="#000" stroke-width="0.5"/></g>
+  <text x="29" y="18" font-size="4.2" text-anchor="end">東急東横線</text>
+  <text x="29" y="25" font-size="6" font-weight="bold" text-anchor="end">綱島駅</text>
+  <text x="26" y="44" font-size="4" font-weight="bold" text-anchor="end">東口</text>
+  <!-- 新横浜線（地下） -->
+  <line x1="97" y1="0" x2="65" y2="100" stroke="#000" stroke-width="1" stroke-dasharray="2 1.5"/>
+  <g transform="translate(83,46) rotate(18)"><rect x="-3.5" y="-14" width="7" height="28" fill="#8c8c8c" stroke="#000" stroke-width="0.5"/></g>
+  <text x="92" y="8" font-size="3.8" text-anchor="end">東急新横浜線</text>
+  <!-- クリニック -->
+  <g transform="translate(64,78) rotate(18)"><rect x="-8" y="-6.5" width="16" height="13" fill="#000"/></g>
+  <text x="64" y="78" font-size="4.6" fill="#fff" font-weight="bold" text-anchor="middle">当院</text>
+  <text x="64" y="83" font-size="3.4" fill="#fff" text-anchor="middle">3F</text>
+  <text x="54" y="96" font-size="4.2" font-weight="bold" text-anchor="end">新綱島スクエア</text>
+  <text x="99" y="67" font-size="5" font-weight="bold" text-anchor="end">新綱島駅</text>
+  <text x="99" y="73" font-size="3.4" text-anchor="end">（直結）</text>
+  <!-- 道順 -->
+  <polyline points="34,40 42,50 50,62 55,70" fill="none" stroke="#000" stroke-width="1" stroke-dasharray="1.5 1.2"/>
+  <polygon points="56,72.5 52.5,70 56,67.8" fill="#000"/>
+  <text x="3" y="6" font-size="3.6">↑武蔵小杉</text>
+  <text x="97" y="97" font-size="3.6" text-anchor="end">↓新横浜</text>
+  
+</svg>
+</div>
   </div>
 
   <div class="ttl2">診療時間</div>
