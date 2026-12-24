@@ -232,6 +232,13 @@ table.kt .opbtn{border:1.5px solid var(--line);background:#fff;border-radius:8px
       </div>
     </div>
 
+    <div class="card" id="afterSaveCard" style="display:none">
+      <div class="steptitle">✅ 保存したよ！控えも残しておこう</div>
+      <div class="stepdesc">控えがあれば、もし記録が消えても元に戻せるよ</div>
+      <button type="button" class="btn btn-green" id="btnBackupAfterSave">💾 控えを残す</button>
+      <button type="button" class="btn btn-outline" id="btnBackupLater">あとにする</button>
+    </div>
+
     <div id="stepsWrap">
       <div class="step" id="step1">
         <div class="stepnum">1</div>
@@ -370,13 +377,18 @@ table.kt .opbtn{border:1.5px solid var(--line);background:#fff;border-radius:8px
       <div id="monthComment"></div>
     </div>
 
+    <div class="card" id="backupCard">
+      <div class="steptitle">💾 控え（消えたときのための写し）</div>
+      <div class="stepdesc" id="backupInfo"></div>
+      <button type="button" class="btn btn-green" id="btnExportJson">💾 控えを残す</button>
+      <label class="btn btn-outline" for="btnImportJson" style="text-align:center">📂 控えから戻す</label>
+      <input type="file" id="btnImportJson" accept=".json,.txt,application/json,text/plain" style="display:none">
+    </div>
+
     <details class="advanced">
-      <summary>データの書き出し・バックアップ</summary>
+      <summary>表計算用のデータを書き出す</summary>
       <div class="advanced-body">
         <button type="button" class="btn-small2" id="btnExportCsv">📑 CSVで書き出す</button>
-        <button type="button" class="btn-small2" id="btnExportJson">💾 バックアップを書き出す</button>
-        <label class="btn-small2" for="btnImportJson">📤 バックアップを読み込む</label>
-        <input type="file" id="btnImportJson" accept="application/json" style="display:none">
       </div>
     </details>
   </section>
@@ -777,8 +789,11 @@ table.kt .opbtn{border:1.5px solid var(--line);background:#fff;border-radius:8px
     }
     if (!saveRecords()) return;
     var msgs = buildKurochanComments(r, priorForComment);
+    selectedYear = r.year;
+    renderYearSelect(); renderTable(); renderBackupInfo();
     resetForm();
     showKuro(msgs);
+    $("afterSaveCard").style.display = "block";
     toast("保存したよ！");
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
@@ -802,7 +817,7 @@ table.kt .opbtn{border:1.5px solid var(--line);background:#fff;border-radius:8px
     if (!r) return;
     if (!confirm(r.year + "年" + r.month + "月の記録を削除します。よろしいですか？")) return;
     records = records.filter(function (x) { return x.id !== id; });
-    saveRecords(); renderYearSelect(); renderTable(); renderCharts();
+    saveRecords(); renderYearSelect(); renderTable(); renderCharts(); renderBackupInfo();
     toast("削除したよ。");
   }
   function showMonthComment(id) {
@@ -890,24 +905,75 @@ table.kt .opbtn{border:1.5px solid var(--line);background:#fff;border-radius:8px
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1200);
   }
 
-  /* ================= JSONバックアップ ================= */
-  $("btnExportJson").addEventListener("click", function () {
-    downloadBlob(JSON.stringify(records, null, 2), "kyuyo_meisai_backup.json", "application/json");
-    toast("バックアップを書き出したよ。");
-  });
+  /* ================= 控え（バックアップ） ================= */
+  var BKEY = "kyuyo_meisai_last_backup";
+  function pad2(n) { return String(n).length < 2 ? "0" + n : String(n); }
+  function renderBackupInfo() {
+    var t = store.getItem(BKEY), d = t ? new Date(t) : null;
+    var msg = "今の記録は" + records.length + "件。";
+    if (!records.length) msg = "まだ記録がないよ。控えがあれば、下のボタンで戻せるよ。";
+    else if (!d) msg += "控えはまだないよ。";
+    else {
+      msg += "前回の控え：" + d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+      if (records.some(function (r) { return r.updatedAt && r.updatedAt > t; })) msg += "（そのあとに増えた記録があるよ）";
+    }
+    $("backupInfo").textContent = msg;
+  }
+  function backupDone() {
+    store.setItem(BKEY, new Date().toISOString());
+    $("afterSaveCard").style.display = "none";
+    renderBackupInfo();
+    toast("控えを残したよ💾");
+  }
+  function saveBackup() {
+    if (!records.length) { toast("まだ記録がないよ。"); return; }
+    var d = new Date();
+    var base = "夫給料明細の控え_" + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    var text = JSON.stringify(records, null, 2);
+    var file = null;
+    try {
+      file = [new File([text], base + ".json", { type: "application/json" }), new File([text], base + ".txt", { type: "text/plain" })]
+        .filter(function (f) { return navigator.share && navigator.canShare && navigator.canShare({ files: [f] }); })[0];
+    } catch (e) { file = null; }
+    if (file) {
+      navigator.share({ files: [file] }).then(backupDone).catch(function (err) {
+        if (err && err.name === "AbortError") toast("控えはまだ残していないよ。");
+        else { downloadBlob(text, base + ".json", "application/json"); backupDone(); }
+      });
+      return;
+    }
+    downloadBlob(text, base + ".json", "application/json");
+    backupDone();
+  }
+  $("btnExportJson").addEventListener("click", saveBackup);
+  $("btnBackupAfterSave").addEventListener("click", saveBackup);
+  $("btnBackupLater").addEventListener("click", function () { $("afterSaveCard").style.display = "none"; });
+
+  /* 控えから戻す：今の記録は消さずに合わせる。同じ月は、あとで保存した方を残す */
   $("btnImportJson").addEventListener("change", function (e) {
     var file = e.target.files[0]; if (!file) return;
     var reader = new FileReader();
     reader.onload = function (ev) {
-      try {
-        var data = JSON.parse(ev.target.result);
-        if (!Array.isArray(data)) throw new Error("invalid");
-        if (!confirm(data.length + "件のデータを読み込みます。今のデータは上書きされます。よろしいですか？")) { e.target.value = ""; return; }
-        records = data;
-        saveRecords(); renderYearSelect(); renderTable(); renderCharts();
-        toast("読み込んだよ。");
-      } catch (err) { toast("読み込めませんでした。正しいバックアップファイルか確認してね。"); }
       e.target.value = "";
+      var data;
+      try {
+        data = JSON.parse(ev.target.result);
+        if (!Array.isArray(data) || !data.length || !data.every(function (x) { return x && x.id && num(x.year) > 1900 && num(x.month) >= 1 && num(x.month) <= 12; })) throw new Error("invalid");
+      } catch (err) { toast("読み込めませんでした。控えのファイルか確認してね。"); return; }
+      if (data.some(function (x) { return "socialInsuranceYtd" in x; })) { toast("これは妻さんの控えみたい。「夫給料明細の控え」をえらんでね。"); return; }
+      if (!confirm("控えの" + data.length + "件を戻します。今ある記録は消えません（同じ月は新しい方を残します）。よろしいですか？")) return;
+      var before = records, merged = records.slice();
+      data.forEach(function (x) {
+        x.year = num(x.year); x.month = num(x.month);
+        var i = merged.findIndex(function (r) { return r.year === x.year && r.month === x.month; });
+        if (i === -1) merged.push(x);
+        else if (String(x.updatedAt || "") > String(merged[i].updatedAt || "")) merged[i] = x;
+      });
+      records = merged;
+      if (!saveRecords()) { records = before; return; }
+      selectedYear = null;
+      renderYearSelect(); renderTable(); renderCharts(); renderBackupInfo();
+      toast("控えから戻したよ。");
     };
     reader.readAsText(file);
   });
@@ -983,6 +1049,7 @@ table.kt .opbtn{border:1.5px solid var(--line);background:#fff;border-radius:8px
   loadRecords();
   renderYearSelect();
   renderTable();
+  renderBackupInfo();
   updateStepStates();
   updateCalcDisplays();
 })();
