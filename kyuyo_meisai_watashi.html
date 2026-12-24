@@ -880,6 +880,7 @@ textarea#f_memo{width:100%;min-height:90px;border:1.5px solid var(--line);border
         data = JSON.parse(ev.target.result);
         if (!Array.isArray(data) || !data.length || !data.every(function (x) { return x && x.id && num(x.year) > 1900 && num(x.month) >= 1 && num(x.month) <= 12; })) throw new Error("invalid");
       } catch (err) { toast("読み込めませんでした。控えのファイルか確認してね。"); return; }
+      if (data.some(function (x) { return "absentDays" in x; })) { toast("これは夫さんの控えみたい。「妻給与明細の控え」をえらんでね。"); return; }
       if (!confirm("控えの" + data.length + "件を戻します。今ある記録は消えません（同じ月は新しい方を残します）。よろしいですか？")) return;
       var before = records, merged = records.slice();
       data.forEach(function (x) {
